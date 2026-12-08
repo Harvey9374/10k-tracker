@@ -82,7 +82,7 @@ export interface Phase {
   notes?: string[]
 }
 
-export type ViewName = 'today' | 'log' | 'progress' | 'plan' | 'strava'
+export type ViewName = 'today' | 'log' | 'progress' | 'plan' | 'strava' | 'rehab'
 
 export interface StravaAthlete {
   id: number
