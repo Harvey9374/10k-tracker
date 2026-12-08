@@ -3,6 +3,7 @@ import { useRehab } from '../hooks/useRehab'
 import { REHAB_EXERCISES, MEDICAL_DISCLAIMER } from '../data/rehabProtocols'
 import type { RehabExercise } from '../types'
 import RehabCheckin from '../components/RehabCheckin'
+import RehabReadinessTest from '../components/RehabReadinessTest'
 
 // ─── Exercise card ────────────────────────────────────────────────────────────
 
@@ -138,6 +139,9 @@ export default function Rehab() {
     submitCheckin,
     todayCheckin,
     flares,
+    recentCheckins,
+    submitTestAttempt,
+    testAttempts,
   } = useRehab()
 
   const todayStr = new Date().toISOString().slice(0, 10)
@@ -242,7 +246,7 @@ export default function Rehab() {
         />
       </div>
 
-      {/* Progression test placeholder */}
+      {/* Progression test */}
       <div style={{
         background: 'var(--card)',
         border: '1px solid var(--border)',
@@ -250,8 +254,15 @@ export default function Rehab() {
         padding: '12px 14px',
         marginBottom: 16,
       }}>
-        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>✅ Progression test</div>
-        <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{currentStageData.progressionTest.description}</div>
+        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>✅ Am I ready to progress?</div>
+        <RehabReadinessTest
+          test={currentStageData.progressionTest}
+          currentStage={state.currentStage}
+          totalStages={protocol.stages.length}
+          recentCheckins={recentCheckins}
+          onSubmit={submitTestAttempt}
+          lastAttempt={testAttempts.filter(t => t.fromStage === state.currentStage).slice(-1)[0] ?? null}
+        />
       </div>
 
       {/* Flare history */}
