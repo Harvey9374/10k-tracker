@@ -4,11 +4,13 @@ import { findExercise } from '../data/exercises'
 import { getCircuitVariation, getSkipVariation, getProgressionAdvice, isStrengthLog, isSkipLog, exerciseToString, adjustedReps } from '../data/progression'
 import { useSessionCompletions, useDayOverride } from '../hooks/useStore'
 import { useWeather, calcHeatAdj } from '../hooks/useWeather'
+import { useRehab } from '../hooks/useRehab'
 import type { WorkoutLog, Phase, CalibratedZones } from '../types'
 
 interface Props {
   logs: WorkoutLog[]
   onGoLog: () => void
+  onGoRehab?: () => void
   calibratedZones?: CalibratedZones | null
   injuryMode: boolean
   onToggleInjuryMode: () => void
@@ -359,13 +361,14 @@ function parseWeeklyKmTarget(target: string): { min: number; max: number } | nul
   return null
 }
 
-export default function Today({ logs, onGoLog, calibratedZones, injuryMode, onToggleInjuryMode, weekOffset, pausedAt, isPaused, onPause, onResume, onAdjustWeeks }: Props) {
+export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injuryMode, onToggleInjuryMode, weekOffset, pausedAt, isPaused, onPause, onResume, onAdjustWeeks }: Props) {
   const today = new Date()
   const week = getWeekNumber(today, weekOffset ?? 0, pausedAt)
   const [lightMode, setLightMode] = useState(false)
   const phase = getPhase(week)
   const [expandedSession, setExpandedSession] = useState(true)
   const { completions, toggleCompletion } = useSessionCompletions()
+  const { state: rehabState, currentStageData } = useRehab()
 
   const daysToRace = Math.ceil((RACE_DATE.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
   const planStarted = today >= PLAN_START
@@ -737,7 +740,38 @@ export default function Today({ logs, onGoLog, calibratedZones, injuryMode, onTo
             </div>
           )}
 
-          {injuryMode && injuryDaySession ? (
+          {injuryMode && (rehabState.active && currentStageData ? (
+            <div className="today-session-card" style={{ border: '2px solid rgba(239,68,68,0.4)' }}>
+              <div className="tsc-header" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.15)' }}>
+                <span style={{ fontSize: 16 }}>🏥</span>
+                <span className="tsc-day" style={{ color: 'var(--danger)' }}>Rehab — Stage {rehabState.currentStage}</span>
+                {loggedToday.length > 0 && (
+                  <span className="badge badge-green" style={{ marginLeft: 'auto' }}>✓ Logged</span>
+                )}
+              </div>
+              <div style={{ padding: '10px 14px 14px' }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{currentStageData.name}</div>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 10 }}>{currentStageData.summary}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: currentStageData.runningAllowed ? '#16a34a' : '#dc2626', marginBottom: 6 }}>
+                  {currentStageData.runningAllowed ? '✓ Running allowed today' : '✗ No running today'}
+                </div>
+                {currentStageData.crossTrainingNote && (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>{currentStageData.crossTrainingNote}</div>
+                )}
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+                  Today's exercises: {currentStageData.exercises.length} listed in the Rehab tab
+                </div>
+                {onGoRehab && (
+                  <button
+                    onClick={onGoRehab}
+                    style={{ padding: '10px 20px', background: 'var(--accent)', border: 'none', borderRadius: 10, color: 'white', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                  >
+                    Go to Rehab tab →
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : injuryDaySession ? (
             <div className="today-session-card" style={{ borderColor: 'var(--danger)' }}>
               <div className="tsc-header" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.15)' }}>
                 <span style={{ fontSize: 16 }}>🩹</span>
@@ -773,7 +807,9 @@ export default function Today({ logs, onGoLog, calibratedZones, injuryMode, onTo
                 </div>
               </div>
             </div>
-          ) : daySession ? (
+          ) : null)}
+
+          {daySession ? (
             <div className="today-session-card">
               <div className="tsc-header">
                 <span style={{ fontSize: 16 }}>{DAY_KEY_EMOJI[dayOverride ?? naturalDayKey]}</span>

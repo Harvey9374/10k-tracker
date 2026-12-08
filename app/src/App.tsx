@@ -109,6 +109,7 @@ export default function App() {
     setView(next)
   }
   function goToLog() { navigate('log') }
+  function goToRehab() { navigate('rehab') }
   function toggleTheme() { setTheme(t => t === 'dark' ? 'light' : 'dark') }
 
   return (
@@ -123,7 +124,7 @@ export default function App() {
       </header>
 
       <div key={view} className={`view-anim slide-${slideDir}`}>
-        {view === 'today' && <Today logs={logs} onGoLog={goToLog} calibratedZones={calibratedZones} injuryMode={injuryMode} onToggleInjuryMode={toggleInjuryMode} weekOffset={weekOffset} pausedAt={pausedAt} isPaused={isPaused} onPause={pause} onResume={resume} onAdjustWeeks={adjustWeeks} />}
+        {view === 'today' && <Today logs={logs} onGoLog={goToLog} onGoRehab={goToRehab} calibratedZones={calibratedZones} injuryMode={injuryMode} onToggleInjuryMode={toggleInjuryMode} weekOffset={weekOffset} pausedAt={pausedAt} isPaused={isPaused} onPause={pause} onResume={resume} onAdjustWeeks={adjustWeeks} />}
         {view === 'log' && <Log logs={logs} onAdd={addLog} onDelete={deleteLog} />}
         {view === 'progress' && <Progress logs={logs} trials={trials} onAddTrial={addTrial} onDeleteTrial={deleteTrial} calibratedZones={calibratedZones} onClearZones={clearZones} />}
         {view === 'strava' && <StravaView calibratedZones={calibratedZones} logs={logs} onAddLog={addLog} onAddTrial={addTrial} />}
