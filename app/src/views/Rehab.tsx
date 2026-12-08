@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useRehab } from '../hooks/useRehab'
+import { usePlanControl } from '../hooks/useStore'
 import { REHAB_EXERCISES, MEDICAL_DISCLAIMER } from '../data/rehabProtocols'
+import { RACE_DATE, TOTAL_WEEKS, getWeekNumber } from '../data/plan'
 import type { RehabExercise } from '../types'
 import RehabCheckin from '../components/RehabCheckin'
 import RehabReadinessTest from '../components/RehabReadinessTest'
@@ -144,8 +146,31 @@ export default function Rehab() {
     testAttempts,
   } = useRehab()
 
+  const { weekOffset, pausedAt, resume } = usePlanControl()
   const todayStr = new Date().toISOString().slice(0, 10)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmMerge, setConfirmMerge] = useState(false)
+
+  const mergeInfo = useMemo(() => {
+    const today = new Date()
+    const weeksToRace = Math.ceil((RACE_DATE.getTime() - today.getTime()) / (7 * 24 * 60 * 60 * 1000))
+    const resumeWeek = getWeekNumber(today, weekOffset, pausedAt)
+    const weeksRemaining = Math.max(0, TOTAL_WEEKS - resumeWeek)
+    // Sub-45 needs ~16+ weeks of quality training from a reasonable base
+    const readinessLabel =
+      weeksToRace >= 24 ? 'On track for sub-45' :
+      weeksToRace >= 16 ? 'Achievable with consistent training' :
+      weeksToRace >= 10 ? 'Tight but possible' :
+      'Goal may need revisiting'
+    const readinessColour =
+      weeksToRace >= 24 ? '#16a34a' :
+      weeksToRace >= 16 ? '#d97706' :
+      '#dc2626'
+    return { weeksToRace, resumeWeek, weeksRemaining, readinessLabel, readinessColour }
+  }, [weekOffset, pausedAt])
+
+  const stage5Passed = state.currentStage === protocol?.stages.length &&
+    testAttempts.some(t => t.fromStage === (protocol?.stages.length ?? 5) && t.passed)
 
   if (!state.active || !protocol || !currentStageData) {
     return (
@@ -294,6 +319,65 @@ export default function Rehab() {
       <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', margin: '16px 0 8px', fontStyle: 'italic' }}>
         {MEDICAL_DISCLAIMER}
       </div>
+
+      {/* Stage 5 complete — plan re-merge */}
+      {stage5Passed && (
+        <div style={{
+          background: 'rgba(34,197,94,0.07)',
+          border: '2px solid rgba(34,197,94,0.4)',
+          borderRadius: 14,
+          padding: '16px',
+          marginBottom: 16,
+        }}>
+          <div style={{ fontWeight: 800, fontSize: 16, color: '#16a34a', marginBottom: 4 }}>
+            🎉 Rehab Complete — Ready to Return
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14, lineHeight: 1.6 }}>
+            You've passed all stage progressions. Here's your plan re-entry summary:
+          </div>
+          {[
+            { label: 'Resume at plan week', value: `Week ${mergeInfo.resumeWeek}` },
+            { label: 'Weeks remaining in plan', value: `${mergeInfo.weeksRemaining} weeks` },
+            { label: 'Weeks to race day', value: `${mergeInfo.weeksToRace} weeks` },
+            { label: 'Sub-45 readiness', value: mergeInfo.readinessLabel, colour: mergeInfo.readinessColour },
+          ].map(({ label, value, colour }) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+              <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+              <span style={{ fontWeight: 700, color: colour ?? 'var(--text)' }}>{value}</span>
+            </div>
+          ))}
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10, marginBottom: 14, lineHeight: 1.5 }}>
+            Your plan counter was frozen during rehab, so you'll pick up exactly where you left off.
+            Expect to run at 70–80% of previous volume in week 1 back — your aerobic base is still there.
+          </div>
+          {!confirmMerge ? (
+            <button
+              onClick={() => setConfirmMerge(true)}
+              style={{ width: '100%', padding: '12px', background: '#16a34a', border: 'none', borderRadius: 10, color: 'white', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
+            >
+              Return to full plan →
+            </button>
+          ) : (
+            <div>
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>Resume training at Week {mergeInfo.resumeWeek}?</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={() => { endRehab(); resume(); setConfirmMerge(false) }}
+                  style={{ flex: 1, padding: '10px', background: '#16a34a', border: 'none', borderRadius: 10, color: 'white', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                >
+                  Yes, return to plan
+                </button>
+                <button
+                  onClick={() => setConfirmMerge(false)}
+                  style={{ flex: 1, padding: '10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                >
+                  Not yet
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* End rehab */}
       <div style={{ marginTop: 16, marginBottom: 32 }}>
