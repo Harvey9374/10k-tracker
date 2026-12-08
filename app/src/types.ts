@@ -124,3 +124,99 @@ export interface StravaActivity {
   workout_type?: number
   splits_metric?: StravaSplit[]
 }
+
+// ─── Rehab feature ───────────────────────────────────────────────────────────
+
+export type InjuryType = 'achilles' | 'shins'
+
+export interface CheckIn {
+  date: string
+  morningPain: number
+  stiffnessMins: number
+  sessionPain: number
+}
+
+export interface RehabExercise {
+  id: string
+  name: string
+  purpose: string
+  sets: number
+  reps?: number
+  holdSecs?: number
+  tempo?: string
+  restSecs: number
+  frequencyPerDay?: number
+  frequencyPerWeek?: number
+  instructions: string[]
+  commonMistakes: string[]
+  painGuidance: string
+  loadProgression: string
+  image: string
+  imageAlt: string
+}
+
+export interface RehabProgressionTest {
+  id: string
+  description: string
+  inputFields: {
+    key: string
+    label: string
+    type: 'number' | 'boolean'
+    unit?: string
+  }[]
+  passCriteria: string
+  evaluate: (values: Record<string, number | boolean>, recentCheckins: CheckIn[]) => boolean
+}
+
+export interface RehabStage {
+  number: number
+  name: string
+  durationGuideDays: [number, number]
+  summary: string
+  runningAllowed: boolean
+  runningNote?: string
+  crossTrainingNote?: string
+  exercises: string[]
+  progressionTest: RehabProgressionTest
+}
+
+export interface RehabProtocol {
+  injuryType: InjuryType
+  name: string
+  redFlags: string[]
+  stages: RehabStage[]
+  walkRunProtocol: {
+    startStage: number
+    rounds: number
+    runMins: number
+    walkMins: number
+    progressionRule: string
+  }
+  maintenanceNote: string
+}
+
+export interface RehabState {
+  version: 1
+  active: boolean
+  injuryType: InjuryType | null
+  startDate: string
+  currentStage: number
+  stageEnteredAt: string
+  endedAt?: string
+}
+
+export interface TestAttempt {
+  id: string
+  date: string
+  fromStage: number
+  toStage: number
+  passed: boolean
+  values: Record<string, number | boolean>
+}
+
+export interface FlareLog {
+  date: string
+  morningPain: number
+  previousPain: number
+  action: 'volume_cut' | 'stage_drop'
+}
