@@ -740,7 +740,7 @@ export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injur
             </div>
           )}
 
-          {injuryMode && (rehabState.active && currentStageData ? (
+          {(rehabState.active && currentStageData ? (
             <div className="today-session-card" style={{ border: '2px solid rgba(239,68,68,0.4)' }}>
               <div className="tsc-header" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.15)' }}>
                 <span style={{ fontSize: 16 }}>🏥</span>
