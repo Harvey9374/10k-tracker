@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { PHASES, getWeekNumber, getPhase, PACE_GUIDE } from '../data/plan'
+import { useRehab } from '../hooks/useRehab'
+import { MEDICAL_DISCLAIMER } from '../data/rehabProtocols'
 import type { Phase } from '../types'
 
 function DaySection({ day, title, items, type, defaultOpen }: {
@@ -131,12 +133,38 @@ export default function Plan() {
   const week = getWeekNumber()
   const currentPhase = getPhase(week)
   const [selectedPhase, setSelectedPhase] = useState(currentPhase?.number ?? 1)
+  const { state: rehabState, startRehab } = useRehab()
+  const [showInjuryModal, setShowInjuryModal] = useState(false)
+  const [selectedInjury, setSelectedInjury] = useState<'achilles' | 'shins' | null>(null)
+  const [confirmStart, setConfirmStart] = useState(false)
 
   const phase = PHASES.find(p => p.number === selectedPhase)!
   const isCurrent = currentPhase?.number === selectedPhase
 
   return (
     <div className="view">
+      {/* Rehab active banner */}
+      {rehabState.active && (
+        <div style={{
+          background: 'rgba(239,68,68,0.08)',
+          border: '1px solid rgba(239,68,68,0.3)',
+          borderRadius: 12,
+          padding: '10px 14px',
+          marginBottom: 12,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+        }}>
+          <span style={{ fontSize: 20 }}>🏥</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 14, color: '#dc2626' }}>Rehab programme active</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              {rehabState.injuryType === 'achilles' ? 'Achilles tendinopathy' : 'Shin splints'} · Stage {rehabState.currentStage} · Plan paused
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Phase selector */}
       <div className="phase-tabs">
         {PHASES.map(p => (
@@ -202,6 +230,129 @@ export default function Plan() {
           </div>
         ))}
       </div>
+
+      {/* Injury rehab button */}
+      {!rehabState.active && (
+        <button
+          onClick={() => setShowInjuryModal(true)}
+          style={{
+            width: '100%', marginTop: 12, padding: '14px',
+            background: 'none',
+            border: '1px solid rgba(239,68,68,0.4)',
+            borderRadius: 12,
+            color: '#ef4444',
+            fontWeight: 700,
+            fontSize: 14,
+            cursor: 'pointer',
+          }}
+        >
+          🏥 Start injury rehab programme
+        </button>
+      )}
+
+      {/* Injury selection modal */}
+      {showInjuryModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+          zIndex: 1000,
+        }}>
+          <div style={{
+            background: 'var(--card)',
+            borderRadius: '20px 20px 0 0',
+            padding: '24px 20px 32px',
+            width: '100%',
+            maxWidth: 480,
+            maxHeight: '90vh',
+            overflowY: 'auto',
+          }}>
+            <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 6 }}>Start rehab programme</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
+              Select your injury. The normal plan will be paused and a stage-by-stage rehab protocol will begin.
+            </div>
+
+            <div style={{
+              background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.3)',
+              borderRadius: 10, padding: '10px 14px', marginBottom: 20, fontSize: 12, color: 'var(--text-muted)',
+            }}>
+              <span style={{ fontWeight: 700, color: '#dc2626' }}>⚠️ Seek medical help first if: </span>
+              sudden pop or snap, gap in the tendon, cannot do a single-leg heel raise, bruising, pain at one bony spot on the shin, swelling getting worse, or night pain.
+            </div>
+
+            {([
+              { key: 'achilles' as const, label: 'Achilles tendinopathy', subtitle: 'Mid-portion Achilles pain, worse in the morning and with activity', icon: '🦶' },
+              { key: 'shins' as const, label: 'Shin splints', subtitle: 'Medial tibial stress syndrome — pain along the inner shin', icon: '🦵' },
+            ]).map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setSelectedInjury(opt.key)}
+                style={{
+                  width: '100%', textAlign: 'left', padding: '14px',
+                  borderRadius: 12, marginBottom: 10, cursor: 'pointer',
+                  border: `2px solid ${selectedInjury === opt.key ? 'var(--accent)' : 'var(--border)'}`,
+                  background: selectedInjury === opt.key ? 'var(--accent-dim)' : 'var(--surface)',
+                  display: 'flex', gap: 12, alignItems: 'flex-start',
+                }}
+              >
+                <span style={{ fontSize: 24 }}>{opt.icon}</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: selectedInjury === opt.key ? 'var(--accent)' : 'var(--text)' }}>{opt.label}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{opt.subtitle}</div>
+                </div>
+              </button>
+            ))}
+
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', margin: '12px 0', textAlign: 'center' }}>
+              {MEDICAL_DISCLAIMER}
+            </div>
+
+            {!confirmStart ? (
+              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+                <button
+                  onClick={() => { setShowInjuryModal(false); setSelectedInjury(null) }}
+                  style={{ flex: 1, padding: '12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text-muted)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={!selectedInjury}
+                  onClick={() => setConfirmStart(true)}
+                  style={{
+                    flex: 2, padding: '12px',
+                    background: selectedInjury ? 'var(--accent)' : 'var(--border)',
+                    border: 'none', borderRadius: 10,
+                    color: selectedInjury ? 'white' : 'var(--text-muted)',
+                    fontWeight: 700, fontSize: 14, cursor: selectedInjury ? 'pointer' : 'default',
+                  }}
+                >
+                  Continue →
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Confirm: pause normal plan and start rehab?</div>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>
+                  Your logged sessions and progress are kept. The plan resumes where it left off when you complete rehab.
+                </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    onClick={() => setConfirmStart(false)}
+                    style={{ flex: 1, padding: '12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text-muted)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    onClick={() => { if (selectedInjury) { startRehab(selectedInjury); setShowInjuryModal(false); setSelectedInjury(null); setConfirmStart(false) } }}
+                    style={{ flex: 2, padding: '12px', background: '#ef4444', border: 'none', borderRadius: 10, color: 'white', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                  >
+                    Start rehab
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
