@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRehab } from '../hooks/useRehab'
 import { REHAB_EXERCISES, MEDICAL_DISCLAIMER } from '../data/rehabProtocols'
 import type { RehabExercise } from '../types'
+import RehabCheckin from '../components/RehabCheckin'
 
 // ─── Exercise card ────────────────────────────────────────────────────────────
 
@@ -134,8 +135,12 @@ export default function Rehab() {
     daysInStage,
     walkRunSession,
     endRehab,
+    submitCheckin,
+    todayCheckin,
+    flares,
   } = useRehab()
 
+  const todayStr = new Date().toISOString().slice(0, 10)
   const [confirmEnd, setConfirmEnd] = useState(false)
 
   if (!state.active || !protocol || !currentStageData) {
@@ -221,7 +226,7 @@ export default function Rehab() {
         </div>
       )}
 
-      {/* Morning check-in placeholder */}
+      {/* Morning check-in */}
       <div style={{
         background: 'var(--card)',
         border: '1px solid var(--border)',
@@ -229,8 +234,12 @@ export default function Rehab() {
         padding: '12px 14px',
         marginBottom: 16,
       }}>
-        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>📋 Morning check-in</div>
-        <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Daily check-in coming in next update.</div>
+        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>📋 Morning check-in</div>
+        <RehabCheckin
+          onSubmit={submitCheckin}
+          existingCheckin={todayCheckin}
+          date={todayStr}
+        />
       </div>
 
       {/* Progression test placeholder */}
@@ -244,6 +253,24 @@ export default function Rehab() {
         <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>✅ Progression test</div>
         <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{currentStageData.progressionTest.description}</div>
       </div>
+
+      {/* Flare history */}
+      {flares.length > 0 && (
+        <div style={{
+          background: 'var(--card)',
+          border: '1px solid rgba(239,68,68,0.3)',
+          borderRadius: 12,
+          padding: '12px 14px',
+          marginBottom: 16,
+        }}>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, color: '#dc2626' }}>⚠️ Flare log</div>
+          {flares.slice(-5).reverse().map((f, i) => (
+            <div key={i} style={{ fontSize: 12, color: 'var(--text-muted)', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontWeight: 700 }}>{f.date}</span> — Pain {f.morningPain}/10 · {f.action === 'stage_drop' ? '⬇️ Stage dropped' : '📉 Volume cut 50%'}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Red flags */}
       <RedFlagsPanel flags={protocol.redFlags} />
