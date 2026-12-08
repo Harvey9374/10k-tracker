@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import { useWorkoutLogs, useTimeTrials, useCalibratedZones, useInjuryMode, usePlanControl } from './hooks/useStore'
+import { useRehab } from './hooks/useRehab'
 import { calcCalibratedZones, calcAdjustedTime } from './data/plan'
 import Today from './views/Today'
 import Log from './views/Log'
 import Progress from './views/Progress'
 import Plan from './views/Plan'
 import StravaView from './views/StravaView'
+import Rehab from './views/Rehab'
 import type { ViewName } from './types'
 
 function IconToday() {
@@ -48,6 +50,7 @@ const TITLES: Record<ViewName, string> = {
   progress: 'Progress',
   strava:   'Strava',
   plan:     'Training Plan',
+  rehab:    'Rehab',
 }
 
 function getInitialTheme(): 'dark' | 'light' {
@@ -55,7 +58,7 @@ function getInitialTheme(): 'dark' | 'light' {
   catch { return 'dark' }
 }
 
-const NAV_ORDER = NAV.map(n => n.id)
+const NAV_ORDER: ViewName[] = [...NAV.map(n => n.id), 'rehab']
 
 export default function App() {
   const [view, setView] = useState<ViewName>('today')
@@ -66,6 +69,7 @@ export default function App() {
   const { zones: calibratedZones, saveZones, clearZones } = useCalibratedZones()
   const { injuryMode, toggleInjuryMode } = useInjuryMode()
   const { weekOffset, pausedAt, isPaused, pause, resume, adjustWeeks } = usePlanControl()
+  const { state: rehabState } = useRehab()
 
   function addTrial(trial: Parameters<typeof addTrialBase>[0]) {
     addTrialBase(trial)
@@ -124,6 +128,7 @@ export default function App() {
         {view === 'progress' && <Progress logs={logs} trials={trials} onAddTrial={addTrial} onDeleteTrial={deleteTrial} calibratedZones={calibratedZones} onClearZones={clearZones} />}
         {view === 'strava' && <StravaView calibratedZones={calibratedZones} logs={logs} onAddLog={addLog} onAddTrial={addTrial} />}
         {view === 'plan' && <Plan />}
+        {view === 'rehab' && <Rehab />}
       </div>
 
       <nav className="bottom-nav">
@@ -137,6 +142,16 @@ export default function App() {
             {label}
           </button>
         ))}
+        {rehabState.active && (
+          <button
+            className={`nav-btn ${view === 'rehab' ? 'active' : ''}`}
+            onClick={() => navigate('rehab')}
+            style={{ color: view === 'rehab' ? 'var(--accent)' : undefined }}
+          >
+            <span style={{ fontSize: 18, lineHeight: 1 }}>🏥</span>
+            Rehab
+          </button>
+        )}
       </nav>
     </>
   )
