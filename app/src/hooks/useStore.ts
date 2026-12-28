@@ -124,6 +124,35 @@ export function useDayOverride() {
   return { overrides, setOverride }
 }
 
+export function useReturnWeek() {
+  const [returnStart, setReturnStart] = useState<string | null>(() => {
+    try { return localStorage.getItem('returnWeekStart') || null } catch { return null }
+  })
+
+  const isReturnWeek = returnStart != null && (() => {
+    const start = new Date(returnStart)
+    const now = new Date()
+    return (now.getTime() - start.getTime()) < 7 * 86400000
+  })()
+
+  const startReturnWeek = useCallback(() => {
+    const d = new Date().toISOString().slice(0, 10)
+    setReturnStart(d)
+    try { localStorage.setItem('returnWeekStart', d) } catch {}
+  }, [])
+
+  const clearReturnWeek = useCallback(() => {
+    setReturnStart(null)
+    try { localStorage.removeItem('returnWeekStart') } catch {}
+  }, [])
+
+  const daysIntoReturn = returnStart
+    ? Math.floor((new Date().getTime() - new Date(returnStart).getTime()) / 86400000)
+    : 0
+
+  return { isReturnWeek, returnStart, daysIntoReturn, startReturnWeek, clearReturnWeek }
+}
+
 export function usePlanControl() {
   const [weekOffset, setWeekOffset] = useState<number>(() => {
     try { return Number(localStorage.getItem('planWeekOffset') || '0') } catch { return 0 }

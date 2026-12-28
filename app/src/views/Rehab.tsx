@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useRehab } from '../hooks/useRehab'
-import { usePlanControl } from '../hooks/useStore'
+import { usePlanControl, useReturnWeek } from '../hooks/useStore'
 import { REHAB_EXERCISES, MEDICAL_DISCLAIMER } from '../data/rehabProtocols'
 import { RACE_DATE, TOTAL_WEEKS, getWeekNumber } from '../data/plan'
 import type { RehabExercise } from '../types'
@@ -146,10 +146,13 @@ export default function Rehab() {
     testAttempts,
   } = useRehab()
 
-  const { weekOffset, pausedAt, resume } = usePlanControl()
+  const { weekOffset, pausedAt, resume, adjustWeeks } = usePlanControl()
+  const { startReturnWeek } = useReturnWeek()
   const todayStr = new Date().toISOString().slice(0, 10)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [confirmMerge, setConfirmMerge] = useState(false)
+  const [confirmReturn, setConfirmReturn] = useState(false)
+  const [weeksBack, setWeeksBack] = useState(3)
 
   const mergeInfo = useMemo(() => {
     const today = new Date()
@@ -379,19 +382,70 @@ export default function Rehab() {
         </div>
       )}
 
+      {/* Return to Training */}
+      <div style={{ marginTop: 16 }}>
+        {!confirmReturn ? (
+          <button
+            onClick={() => setConfirmReturn(true)}
+            style={{ width: '100%', padding: '12px', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.5)', borderRadius: 12, color: '#16a34a', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+          >
+            Return to Training →
+          </button>
+        ) : (
+          <div style={{ background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 12, padding: '14px' }}>
+            <div style={{ fontWeight: 700, color: '#16a34a', marginBottom: 6 }}>Return to Training</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+              This ends rehab and resumes the plan. Roll the plan back to match where your fitness actually is.
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Weeks to roll back</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <button onClick={() => setWeeksBack(w => Math.max(1, w - 1))} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}>−</button>
+                <span style={{ fontWeight: 700, fontSize: 20, minWidth: 24, textAlign: 'center' }}>{weeksBack}</span>
+                <button onClick={() => setWeeksBack(w => Math.min(12, w + 1))} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}>+</button>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>weeks</span>
+              </div>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12, padding: '8px', background: 'var(--surface)', borderRadius: 8 }}>
+              Your first 7 days back will show modified easy sessions — no intervals or tempo until your Achilles adapts.
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => {
+                  endRehab()
+                  resume()
+                  adjustWeeks(weeksBack)
+                  startReturnWeek()
+                  setConfirmReturn(false)
+                }}
+                style={{ flex: 1, padding: '10px', background: '#16a34a', border: 'none', borderRadius: 10, color: 'white', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+              >
+                Let's go
+              </button>
+              <button
+                onClick={() => setConfirmReturn(false)}
+                style={{ flex: 1, padding: '10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* End rehab */}
-      <div style={{ marginTop: 16, marginBottom: 32 }}>
+      <div style={{ marginTop: 10, marginBottom: 32 }}>
         {!confirmEnd ? (
           <button
             onClick={() => setConfirmEnd(true)}
-            style={{ width: '100%', padding: '12px', background: 'none', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 12, color: '#ef4444', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+            style={{ width: '100%', padding: '10px', background: 'none', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 12, color: '#ef4444', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
           >
-            End rehab programme
+            End rehab programme (no week adjustment)
           </button>
         ) : (
           <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 12, padding: '14px' }}>
             <div style={{ fontWeight: 700, color: '#dc2626', marginBottom: 8 }}>Are you sure?</div>
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>This will end the rehab programme and resume the normal training plan.</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>This will end the rehab programme and resume the normal training plan without rolling back weeks.</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => { endRehab(); setConfirmEnd(false) }}

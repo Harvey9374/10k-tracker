@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { getWeekNumber, getPhase, getDaySession, PLAN_START, RACE_DATE, BENCHMARKS, PACE_GUIDE, formatPace, formatTime } from '../data/plan'
 import { findExercise } from '../data/exercises'
 import { getCircuitVariation, getSkipVariation, getProgressionAdvice, isStrengthLog, isSkipLog, exerciseToString, adjustedReps } from '../data/progression'
-import { useSessionCompletions, useDayOverride } from '../hooks/useStore'
+import { useSessionCompletions, useDayOverride, useReturnWeek } from '../hooks/useStore'
 import { useWeather, calcHeatAdj } from '../hooks/useWeather'
 import { useRehab } from '../hooks/useRehab'
 import type { WorkoutLog, Phase, CalibratedZones } from '../types'
@@ -361,6 +361,81 @@ function parseWeeklyKmTarget(target: string): { min: number; max: number } | nul
   return null
 }
 
+const RETURN_WEEK_SESSIONS: Record<number, { title: string; items: string[] }> = {
+  0: { // Sunday
+    title: 'Rest Day',
+    items: [
+      'Full rest — no running. Legs are adapting to impact load again.',
+      'Gentle mobility: 10 min calf + hamstring stretch',
+      'Slow heel raises: 2 × 15 each leg — keep the tendon ticking over',
+    ],
+  },
+  1: { // Monday
+    title: 'Return Run 1 — Easy 20–25 min',
+    items: [
+      '⚠ This is your Achilles check-in run. No intervals, no effort.',
+      'Walk 5 min to warm up — do not skip this',
+      'Easy jog: 20–25 mins at conversational pace (6:00–6:30/km)',
+      '  If the ankle talks at any point, walk it home — that is a win, not a failure',
+      'Walk 5 min cool-down',
+      'Evening: note your Achilles stiffness level (0–10) — check again tomorrow morning',
+      'If morning stiffness is under 10 mins and ≤2/10 pain: Wednesday run is on',
+    ],
+  },
+  2: { // Tuesday
+    title: 'Strength + Light Run',
+    items: [
+      'Strength circuit — 3 rounds at normal load (maintain, do not push)',
+      '  Avoid Bulgarian split squats if Achilles is tender — sub goblet squats instead',
+      'Easy jog: 15–20 mins at easy zone (6:00–6:30/km) after circuits',
+      '  On tired legs intentionally — this is fine, keep the pace genuinely easy',
+      'Skip intervals replaced with slow heel raises: 3 × 15 each leg',
+    ],
+  },
+  3: { // Wednesday
+    title: 'Stability Circuit + Optional Short Run',
+    items: [
+      'Stability circuit — 3 rounds as normal',
+      'Optional run (do this only if Monday morning stiffness was ≤2/10):',
+      '  Easy jog: 20 mins at 6:00–6:30/km — no fartlek yet',
+      'If any Achilles discomfort from Monday: skip the run, do 20 mins mobility instead',
+      'Eccentric heel raises after session: 3 × 15 slow each leg — these protect the tendon',
+    ],
+  },
+  4: { // Thursday
+    title: 'Mobility (Full Session)',
+    items: [
+      'Foam roll calves and shins: 60–90 sec each',
+      'Lacrosse ball or roller on glutes: 2 mins each side',
+      'Deep pigeon pose: 90 sec each side',
+      'Hip flexor lunge with rotation: 60 sec each side',
+      'Calf stretch — straight leg + bent knee: 60 sec each leg each',
+      'Child\'s pose with side reach: 45 sec each side',
+    ],
+  },
+  5: { // Friday
+    title: 'Return Run 2 — 25–30 min Easy',
+    items: [
+      'If Monday and Wednesday were pain-free: this is your longest run this week',
+      'Walk 5 min warm-up',
+      'Easy jog: 25–30 mins at 6:00–6:30/km',
+      'Optional (only if feeling strong and Achilles silent): 3 × 2 min at 5:30/km with 2 min easy between — just a touch of pace, not tempo',
+      'Walk 5 min cool-down',
+      'Eccentric heel raises after: 3 × 15 slow each leg',
+      'Evening: assess the week — if two runs were clean, you are ready for plan Week 1 next week',
+    ],
+  },
+  6: { // Saturday
+    title: 'Easy Walk or Rest',
+    items: [
+      'No long run this week — tendons need recovery time between first runs back',
+      'Option A: 30–40 min easy walk at comfortable pace',
+      'Option B: Rest — especially if you feel any Achilles tightness',
+      'Heel raises: 2 × 15 each leg if doing option B',
+    ],
+  },
+}
+
 export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injuryMode, onToggleInjuryMode, weekOffset, pausedAt, isPaused, onPause, onResume, onAdjustWeeks }: Props) {
   const today = new Date()
   const week = getWeekNumber(today, weekOffset ?? 0, pausedAt)
@@ -369,6 +444,8 @@ export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injur
   const [expandedSession, setExpandedSession] = useState(true)
   const { completions, toggleCompletion } = useSessionCompletions()
   const { state: rehabState, currentStageData } = useRehab()
+  const { isReturnWeek, clearReturnWeek } = useReturnWeek()
+  const returnDaySession = RETURN_WEEK_SESSIONS[today.getDay()]
 
   const daysToRace = Math.ceil((RACE_DATE.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
   const planStarted = today >= PLAN_START
@@ -809,7 +886,54 @@ export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injur
             </div>
           ) : null)}
 
-          {daySession ? (
+          {isReturnWeek && returnDaySession && (
+            <div className="today-session-card" style={{ border: '2px solid rgba(34,197,94,0.4)' }}>
+              <div className="tsc-header" style={{ background: 'rgba(34,197,94,0.08)', borderBottom: '1px solid rgba(34,197,94,0.15)' }}>
+                <span style={{ fontSize: 16 }}>🏃</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span className="tsc-day" style={{ color: '#16a34a' }}>Return Week</span>
+                </div>
+                <button
+                  onClick={() => clearReturnWeek()}
+                  style={{ fontSize: 11, color: 'var(--text-muted)', background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '3px 8px', cursor: 'pointer', flexShrink: 0 }}
+                >Back to plan</button>
+                {loggedToday.length > 0 && (
+                  <span className="badge badge-green">✓ Logged</span>
+                )}
+              </div>
+              <div style={{ padding: '8px 14px 4px', fontSize: 12, color: 'var(--text-muted)', background: 'rgba(34,197,94,0.04)' }}>
+                First week back — sessions modified for safe Achilles return. Normal plan resumes next week.
+              </div>
+              <div className="tsc-title">{returnDaySession.title}</div>
+              <div className="tsc-body">
+                <ul className="session-items">
+                  {returnDaySession.items.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+                <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                  <button className="btn btn-primary" onClick={onGoLog} style={{ flex: 1 }}>
+                    + Log Session
+                  </button>
+                  <button
+                    onClick={() => toggleCompletion(todayStr)}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      width: 50, border: `2px solid ${todayMarkedComplete ? 'var(--accent)' : 'var(--border)'}`,
+                      borderRadius: 'var(--radius-sm)', background: todayMarkedComplete ? 'var(--accent-dim)' : 'var(--card)',
+                      color: todayMarkedComplete ? 'var(--accent)' : 'var(--text-muted)',
+                      fontSize: 20, cursor: 'pointer', transition: 'all 0.15s', flexShrink: 0,
+                    }}
+                    title={todayMarkedComplete ? 'Mark incomplete' : 'Mark complete'}
+                  >
+                    {todayMarkedComplete ? '✓' : '○'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!isReturnWeek && daySession ? (
             <div className="today-session-card">
               <div className="tsc-header">
                 <span style={{ fontSize: 16 }}>{DAY_KEY_EMOJI[dayOverride ?? naturalDayKey]}</span>
@@ -925,14 +1049,14 @@ export default function Today({ logs, onGoLog, onGoRehab, calibratedZones, injur
                 </div>
               </div>
             </div>
-          ) : (
+          ) : (!isReturnWeek && (
             <div className="card">
               <div style={{ textAlign: 'center', padding: '8px 0', color: 'var(--text-muted)' }}>
                 <div style={{ fontSize: 28, marginBottom: 8 }}>😴</div>
                 <div>Rest day — recovery is part of training</div>
               </div>
             </div>
-          )}
+          ))}
 
 
           {calibratedZones ? (
