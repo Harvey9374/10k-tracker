@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import { useWorkoutLogs, useTimeTrials, useCalibratedZones, useInjuryMode, usePlanControl } from './hooks/useStore'
-import { useRehab } from './hooks/useRehab'
 import { calcCalibratedZones, calcAdjustedTime } from './data/plan'
 import Today from './views/Today'
 import Log from './views/Log'
@@ -35,6 +34,9 @@ function IconPlan() {
     <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
   )
 }
+function IconRehab() {
+  return <span style={{ fontSize: 18, lineHeight: 1 }}>🏥</span>
+}
 
 const NAV: { id: ViewName; label: string; icon: () => React.ReactElement }[] = [
   { id: 'today',    label: 'Today',    icon: IconToday },
@@ -42,6 +44,7 @@ const NAV: { id: ViewName; label: string; icon: () => React.ReactElement }[] = [
   { id: 'progress', label: 'Progress', icon: IconProgress },
   { id: 'strava',   label: 'Strava',   icon: IconStrava },
   { id: 'plan',     label: 'Plan',     icon: IconPlan },
+  { id: 'rehab',    label: 'Rehab',    icon: IconRehab },
 ]
 
 const TITLES: Record<ViewName, string> = {
@@ -69,7 +72,7 @@ export default function App() {
   const { zones: calibratedZones, saveZones, clearZones } = useCalibratedZones()
   const { injuryMode, toggleInjuryMode } = useInjuryMode()
   const { weekOffset, pausedAt, isPaused, pause, resume, adjustWeeks } = usePlanControl()
-  const { state: rehabState } = useRehab()
+
 
   function addTrial(trial: Parameters<typeof addTrialBase>[0]) {
     addTrialBase(trial)
@@ -143,16 +146,6 @@ export default function App() {
             {label}
           </button>
         ))}
-        {rehabState.active && (
-          <button
-            className={`nav-btn ${view === 'rehab' ? 'active' : ''}`}
-            onClick={() => navigate('rehab')}
-            style={{ color: view === 'rehab' ? 'var(--accent)' : undefined }}
-          >
-            <span style={{ fontSize: 18, lineHeight: 1 }}>🏥</span>
-            Rehab
-          </button>
-        )}
       </nav>
     </>
   )
